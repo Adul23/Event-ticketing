@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/booking_db
+    username: booking_user
+    password: ${DB_PASSWORD}      # no default value on purpose: secrets never go into Git

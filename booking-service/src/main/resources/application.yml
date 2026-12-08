@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: booking-service
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema, Hibernate only checks it
+    properties:
+      # Fail fast if someone pages over a collection fetch join (it would page in memory).
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
+  flyway:
+    enabled: true
+  # The datasource comes from the profile file (dev) or from env vars in Docker
+  # (SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD, relaxed binding).
+
+server:
+  port: 8080
+
+app:
+  payment:
+    provider: stub                # stub | real (@ConditionalOnProperty picks the bean)
+  card:
+    hmac-key: ${APP_CARD_HMAC_KEY} # no default on purpose
