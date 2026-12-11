@@ -1,11 +1,12 @@
 package kz.kbtu.ticketing.notification.application;
 
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
+import kz.kbtu.ticketing.common.events.CancellationReason;
 import kz.kbtu.ticketing.notification.config.NotificationProperties;
 import kz.kbtu.ticketing.notification.domain.Notification;
 import kz.kbtu.ticketing.notification.domain.NotificationStatus;
 import kz.kbtu.ticketing.notification.domain.NotificationType;
-import kz.kbtu.ticketing.notification.events.BookingCancelled;
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.persistence.NotificationRepository;
 import kz.kbtu.ticketing.notification.persistence.ProcessedEventStore;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,14 +57,14 @@ class BookingEventHandlerTest {
     }
 
     private static BookingConfirmed confirmed(Instant startsAt) {
-        return new BookingConfirmed(UUID.randomUUID(), NOW, 1, BOOKING, "buyer-1", "buyer@demo.test",
-                1L, "Rock Night", startsAt, List.of(1L, 2L), new BigDecimal("30000.00"), "KZT");
+        return new BookingConfirmed(UUID.randomUUID(), BOOKING, "buyer-1", "buyer@demo.test",
+                1L, "Rock Night", startsAt, List.of(1L, 2L), new BigDecimal("30000.00"), "KZT", NOW, 1);
     }
 
-    private static BookingCancelled cancelled(String reason) {
-        return new BookingCancelled(UUID.randomUUID(), NOW, 1, BOOKING, "buyer-1", "buyer@demo.test",
+    private static BookingCancelled cancelled(CancellationReason reason) {
+        return new BookingCancelled(UUID.randomUUID(), BOOKING, "buyer-1", "buyer@demo.test",
                 1L, "Rock Night", NOW.plus(Duration.ofDays(10)), List.of(1L, 2L), new BigDecimal("30000.00"), "KZT",
-                reason);
+                reason, NOW, 1);
     }
 
     @Test
@@ -107,7 +108,7 @@ class BookingEventHandlerTest {
         given(processedEvents.markProcessed(any(), eq("BookingCancelled"))).willReturn(true);
         given(notifications.findByBookingIdAndType(BOOKING, NotificationType.REMINDER)).willReturn(Optional.of(reminder));
 
-        handler.onCancelled(cancelled("PAYMENT_DECLINED"));
+        handler.onCancelled(cancelled(CancellationReason.PAYMENT_DECLINED));
 
         assertThat(reminder.getStatus()).isEqualTo(NotificationStatus.CANCELLED);
         ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
@@ -118,8 +119,8 @@ class BookingEventHandlerTest {
 
     @Test
     void eventWithoutBuyerIsInvalidAndNotRetried() {
-        var broken = new BookingConfirmed(UUID.randomUUID(), NOW, 1, BOOKING, null, null,
-                1L, "Rock Night", NOW, List.of(), null, null);
+        var broken = new BookingConfirmed(UUID.randomUUID(), BOOKING, null, null,
+                1L, "Rock Night", NOW, List.of(), null, null, NOW, 1);
 
         assertThatThrownBy(() -> handler.onConfirmed(broken)).isInstanceOf(InvalidEventException.class);
         then(processedEvents).shouldHaveNoInteractions();

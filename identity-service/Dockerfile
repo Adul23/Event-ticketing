@@ -1,12 +1,17 @@
 # syntax=docker/dockerfile:1
+# Build context: the repository root (identity needs the parent pom).
+#   docker build -f identity-service/Dockerfile -t identity-service .
 
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 
 COPY mvnw ./
 COPY .mvn .mvn
+COPY pom.xml pom.xml
 COPY identity-service/pom.xml identity-service/pom.xml
-RUN sh mvnw -B -q -f identity-service/pom.xml dependency:go-offline
+# -N: only the parent pom, so the other modules' poms do not need to be in the image
+RUN sh mvnw -B -q -N install \
+ && sh mvnw -B -q -f identity-service/pom.xml dependency:go-offline
 
 COPY identity-service/src identity-service/src
 RUN sh mvnw -B -q -f identity-service/pom.xml package -DskipTests \
