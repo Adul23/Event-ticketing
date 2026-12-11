@@ -1,9 +1,9 @@
 package kz.kbtu.ticketing.notification.application;
 
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.domain.Notification;
 import kz.kbtu.ticketing.notification.domain.NotificationType;
-import kz.kbtu.ticketing.notification.events.BookingCancelled;
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.persistence.NotificationRepository;
 import kz.kbtu.ticketing.notification.persistence.ProcessedEventStore;
 import org.slf4j.Logger;

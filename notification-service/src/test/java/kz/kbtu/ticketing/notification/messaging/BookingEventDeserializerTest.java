@@ -1,6 +1,6 @@
 package kz.kbtu.ticketing.notification.messaging;
 
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.events.IgnoredEvent;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.common.header.internals.RecordHeaders;

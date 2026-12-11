@@ -1,12 +1,13 @@
 package kz.kbtu.ticketing.notification;
 
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
+import kz.kbtu.ticketing.common.events.CancellationReason;
+import kz.kbtu.ticketing.common.events.Topics;
 import kz.kbtu.ticketing.notification.domain.DeliveryOutcome;
 import kz.kbtu.ticketing.notification.domain.Notification;
 import kz.kbtu.ticketing.notification.domain.NotificationStatus;
 import kz.kbtu.ticketing.notification.domain.NotificationType;
-import kz.kbtu.ticketing.notification.events.BookingCancelled;
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
-import kz.kbtu.ticketing.notification.events.Topics;
 import kz.kbtu.ticketing.notification.persistence.NotificationRepository;
 import kz.kbtu.ticketing.notification.support.AbstractIntegrationTest;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -75,8 +76,8 @@ class NotificationFlowIT extends AbstractIntegrationTest {
     }
 
     private static BookingConfirmed confirmed(UUID messageId, UUID bookingId, String email, Instant startsAt) {
-        return new BookingConfirmed(messageId, Instant.now(), 1, bookingId, "buyer-it", email,
-                1L, "Rock Night", startsAt, List.of(1L, 2L), new BigDecimal("30000.00"), "KZT");
+        return new BookingConfirmed(messageId, bookingId, "buyer-it", email,
+                1L, "Rock Night", startsAt, List.of(1L, 2L), new BigDecimal("30000.00"), "KZT", Instant.now(), 1);
     }
 
     private Optional<Notification> find(UUID bookingId, NotificationType type) {
@@ -102,9 +103,9 @@ class NotificationFlowIT extends AbstractIntegrationTest {
         });
 
         publish(bookingId, "BookingConfirmed", event);
-        publish(bookingId, "BookingCancelled", new BookingCancelled(UUID.randomUUID(), Instant.now(), 1, bookingId,
+        publish(bookingId, "BookingCancelled", new BookingCancelled(UUID.randomUUID(), bookingId,
                 "buyer-it", "buyer@demo.test", 1L, "Rock Night", event.startsAt(), List.of(1L, 2L),
-                new BigDecimal("30000.00"), "KZT", "CUSTOMER_CANCELLED"));
+                new BigDecimal("30000.00"), "KZT", CancellationReason.CUSTOMER_CANCELLED, Instant.now(), 1));
 
         await().atMost(WAIT).untilAsserted(() -> {
             assertThat(statusOf(bookingId, NotificationType.REMINDER)).isEqualTo(NotificationStatus.CANCELLED);
@@ -146,8 +147,8 @@ class NotificationFlowIT extends AbstractIntegrationTest {
         record.headers().add("__TypeId__", (BOOKING_PACKAGE + "BookingConfirmed").getBytes(StandardCharsets.UTF_8));
         raw.send(record).join();
 
-        publish(invalid, "BookingConfirmed", new BookingConfirmed(UUID.randomUUID(), Instant.now(), 1, invalid,
-                null, null, 1L, "Rock Night", Instant.now(), List.of(), null, null));
+        publish(invalid, "BookingConfirmed", new BookingConfirmed(UUID.randomUUID(), invalid,
+                null, null, 1L, "Rock Night", Instant.now(), List.of(), null, null, Instant.now(), 1));
 
         publish(requested, "BookingRequested", Map.of("bookingId", requested.toString()));
 
