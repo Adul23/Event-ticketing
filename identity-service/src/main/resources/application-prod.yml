@@ -1,0 +1,6 @@
+# Swagger UI and the OpenAPI JSON are switched off in prod.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

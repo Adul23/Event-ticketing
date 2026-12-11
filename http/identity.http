@@ -1,0 +1,125 @@
+### Identity demo (IntelliJ HTTP Client / VS Code REST Client)
+### Run directly against identity-service (dev profile, port 8081) until the gateway exists.
+
+@identity = http://localhost:8081
+
+### 1. Register a new customer -> 201 + Location, role is always CUSTOMER
+POST {{identity}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "new-buyer@demo.test",
+  "password": "Password123!"
+}
+
+### 2. Register the same email again -> 409
+POST {{identity}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "new-buyer@demo.test",
+  "password": "Password123!"
+}
+
+### 3. Invalid body (bad email, short password) -> 400
+POST {{identity}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "short"
+}
+
+### 4. Log in as the seeded demo customer -> 200 + bearer token (15 min)
+# @name loginCustomer
+POST {{identity}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@demo.test",
+  "password": "Customer123!"
+}
+
+### 5. Wrong password -> 401, same message as "unknown email"
+POST {{identity}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@demo.test",
+  "password": "wrong-password"
+}
+
+### 6. My profile (paste the token from step 4)
+@customerToken = paste-customer-jwt-here
+
+GET {{identity}}/api/v1/users/me
+Authorization: Bearer {{customerToken}}
+
+### 7. Customer tries the admin listing -> 403
+GET {{identity}}/api/v1/users
+Authorization: Bearer {{customerToken}}
+
+### 8. Log in as the seeded demo admin
+# @name loginAdmin
+POST {{identity}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@demo.test",
+  "password": "Admin123!"
+}
+
+### 9. Admin: all users, paged
+@adminToken = paste-admin-jwt-here
+
+GET {{identity}}/api/v1/users?page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+### 10. Admin: only organizers who are still enabled
+GET {{identity}}/api/v1/users?role=ORGANIZER&enabled=true
+Authorization: Bearer {{adminToken}}
+
+### 11. Admin: grant ORGANIZER to the seeded customer too (keeps CUSTOMER - at least one role)
+PATCH {{identity}}/api/v1/users/customer-demo-id/roles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roles": ["CUSTOMER", "ORGANIZER"]
+}
+
+### 12. Admin: removing every role -> 400 (Bean Validation catches the empty set first)
+PATCH {{identity}}/api/v1/users/customer-demo-id/roles
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roles": []
+}
+
+### 13. Admin: block the seeded customer
+PATCH {{identity}}/api/v1/users/customer-demo-id/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "enabled": false
+}
+
+### 14. The blocked customer can no longer log in -> 401, same generic message
+POST {{identity}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "customer@demo.test",
+  "password": "Customer123!"
+}
+
+### 15. Admin: unblock again, so the rest of the demo keeps working
+PATCH {{identity}}/api/v1/users/customer-demo-id/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "enabled": true
+}

@@ -1,0 +1,5 @@
+# Only what differs from application.yml when running in Compose; the datasource comes from
+# SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD (relaxed binding), set by docker-compose.yml.
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
