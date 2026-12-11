@@ -1,0 +1,5 @@
+app:
+  jwt:
+    secret: test-only-secret-key-at-least-32-bytes-long!!
+  outbox:
+    poll-interval-ms: 100
