@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/catalog_db
+    username: catalog_user
+    password: ${CATALOG_DB_PASSWORD}   # no default value on purpose: secrets never go into Git
+  kafka:
+    bootstrap-servers: localhost:29092
+
+server:
+  port: 8082

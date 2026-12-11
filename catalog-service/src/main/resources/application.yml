@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: catalog-service
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway owns the schema, Hibernate only checks it
+  flyway:
+    enabled: true
+  # The datasource comes from the profile file (dev) or from env vars in Docker
+  # (SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD, relaxed binding).
+
+  kafka:
+    consumer:
+      group-id: catalog-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: kz.kbtu.ticketing.catalog.messaging.BookingEventDeserializer
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer   # outbox payload is JSON text
+      properties:
+        enable.idempotence: true
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}         # no default on purpose
+  outbox:
+    poll-interval-ms: 500
+    batch-size: 100
+    send-timeout: 10s
+    retention: 7d
+    cleanup-cron: "0 15 3 * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus, metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState, db
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name},%X{correlationId:-}]"
