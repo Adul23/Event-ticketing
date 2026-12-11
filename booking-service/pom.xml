@@ -52,6 +52,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- shared ProblemDetail handler and its base exceptions (event records follow in the Kafka step) -->
+        <dependency>
+            <groupId>kz.kbtu.ticketing</groupId>
+            <artifactId>common</artifactId>
+            <version>0.0.1-SNAPSHOT</version> <!-- explicit: our parent is still spring-boot-starter-parent -->
+        </dependency>
+
         <!-- step 5: web security (JWT) + OpenAPI -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

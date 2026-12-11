@@ -1,58 +1,35 @@
 package kz.kbtu.ticketing.booking.web;
 
-import kz.kbtu.ticketing.booking.application.BookingNotFoundException;
-import kz.kbtu.ticketing.booking.application.EventNotFoundException;
-import kz.kbtu.ticketing.booking.domain.BookingRuleViolationException;
-import kz.kbtu.ticketing.booking.domain.BookingStateConflictException;
-import kz.kbtu.ticketing.booking.payment.PaymentRejectedException;
 import kz.kbtu.ticketing.booking.payment.PaymentUnavailableException;
+import kz.kbtu.ticketing.common.web.ApiExceptionHandler;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * TEMPORARY - replace with the shared @RestControllerAdvice from common (owned by C).
- * Our exceptions -> RFC 7807 ProblemDetail. The parent class already turns Spring's own
- * errors (invalid body, bad UUID, @Min/@Max on params) into 400 ProblemDetails.
+ * Only what is specific to booking. Everything else goes to common's ApiExceptionHandler:
+ * our not-found / rule / conflict exceptions extend common's NotFoundException,
+ * BusinessRuleException and ConflictException, and it also handles optimistic locking and all 400s.
+ *
+ * No exception type is handled by both advices. @Order(HIGHEST_PRECEDENCE) makes the order explicit
+ * anyway (common's has no @Order, so it is the lowest). This class does NOT extend
+ * ResponseEntityExceptionHandler: if it did, common's auto-configuration would back off
+ * (@ConditionalOnMissingBean) and the shared handler would be gone.
  */
 @RestControllerAdvice
-public class BookingExceptionHandler extends ResponseEntityExceptionHandler {
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class BookingExceptionHandler {
 
-    @ExceptionHandler({BookingNotFoundException.class, EventNotFoundException.class})
-    ProblemDetail notFound(RuntimeException e) {
-        return problem(HttpStatus.NOT_FOUND, "Not found", e.getMessage());
-    }
-
-    @ExceptionHandler({BookingRuleViolationException.class, PaymentRejectedException.class})
-    ProblemDetail unprocessable(RuntimeException e) {
-        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Business rule violated", e.getMessage());
-    }
-
-    @ExceptionHandler(BookingStateConflictException.class)
-    ProblemDetail conflict(BookingStateConflictException e) {
-        return problem(HttpStatus.CONFLICT, "Conflict", e.getMessage());
-    }
-
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    ProblemDetail concurrentChange(ObjectOptimisticLockingFailureException e) {
-        return problem(HttpStatus.CONFLICT, "Conflict", "The booking was changed at the same time, please retry");
-    }
-
+    /** Payment provider down (e.g. a refund): the client may retry later. */
     @ExceptionHandler(PaymentUnavailableException.class)
-    ResponseEntity<ProblemDetail> unavailable(PaymentUnavailableException e) {
+    ResponseEntity<ProblemDetail> paymentUnavailable(PaymentUnavailableException e) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
-                .body(problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable", e.getMessage()));
-    }
-
-    private static ProblemDetail problem(HttpStatus status, String title, String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-        problem.setTitle(title);
-        return problem;
+                .body(ApiExceptionHandler.problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable", e.getMessage()));
     }
 }

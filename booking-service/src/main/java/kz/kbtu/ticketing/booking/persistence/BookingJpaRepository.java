@@ -15,6 +15,10 @@ import java.util.UUID;
 
 interface BookingJpaRepository extends JpaRepository<BookingEntity, UUID> {
 
+    /** Only the owner's id, for the ownership check (no items, no entity). */
+    @Query("select b.buyerId from BookingEntity b where b.id = :id")
+    Optional<String> findBuyerIdById(@Param("id") UUID id);
+
     /** One booking with its items in one SELECT (LEFT JOIN), not 1 + N. */
     @EntityGraph(attributePaths = "items")
     Optional<BookingEntity> findWithItemsById(UUID id);
