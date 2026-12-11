@@ -1,7 +1,7 @@
 package kz.kbtu.ticketing.notification.messaging;
 
+import kz.kbtu.ticketing.common.events.Topics;
 import kz.kbtu.ticketing.notification.application.InvalidEventException;
-import kz.kbtu.ticketing.notification.events.Topics;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;

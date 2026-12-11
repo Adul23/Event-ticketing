@@ -1,8 +1,8 @@
 package kz.kbtu.ticketing.notification.application;
 
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.config.NotificationProperties;
-import kz.kbtu.ticketing.notification.events.BookingCancelled;
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -46,7 +46,8 @@ public class NotificationTexts {
     }
 
     public String cancelledBody(BookingCancelled e) {
-        return "Booking " + e.bookingId() + " was cancelled: " + reason(e.reason()) + ".\n"
+        String reason = e.reason() == null ? null : e.reason().name();
+        return "Booking " + e.bookingId() + " was cancelled: " + reason(reason) + ".\n"
                 + "Event: " + title(e.eventTitle()) + ". Seats: " + seats(e.seatIds()) + ".";
     }
 

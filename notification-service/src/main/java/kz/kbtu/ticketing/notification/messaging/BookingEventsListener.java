@@ -1,10 +1,10 @@
 package kz.kbtu.ticketing.notification.messaging;
 
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
+import kz.kbtu.ticketing.common.events.Topics;
 import kz.kbtu.ticketing.notification.application.BookingEventHandler;
-import kz.kbtu.ticketing.notification.events.BookingCancelled;
-import kz.kbtu.ticketing.notification.events.BookingConfirmed;
 import kz.kbtu.ticketing.notification.events.IgnoredEvent;
-import kz.kbtu.ticketing.notification.events.Topics;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
