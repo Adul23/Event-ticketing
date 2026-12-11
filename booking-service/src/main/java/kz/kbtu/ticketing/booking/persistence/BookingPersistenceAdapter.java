@@ -34,6 +34,11 @@ public class BookingPersistenceAdapter {
         return repository.findWithItemsById(id).map(mapper::toDomain);
     }
 
+    /** Who owns the booking, or empty if there is no such booking. */
+    public Optional<String> findBuyerId(UUID id) {
+        return repository.findBuyerIdById(id);
+    }
+
     /** Insert a new booking (version == null) or save the new state of an existing one. */
     public Booking save(Booking booking) {
         if (booking.getVersion() == null) {

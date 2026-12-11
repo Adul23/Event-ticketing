@@ -21,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,7 +37,8 @@ import java.util.UUID;
 
 /**
  * Thin controller: read the request, call the service, map to DTO. No business rules here.
- * Who may call what (owner / ADMIN) is added in the security step with @PreAuthorize.
+ * Access: every endpoint needs a token (SecurityConfig); @PreAuthorize adds the role / owner rule.
+ * Not the owner -> 403 (see README).
  */
 @RestController
 @RequestMapping("/api/v1/bookings")
@@ -59,10 +61,12 @@ public class BookingController {
     @ApiResponse(responseCode = "202", description = "Accepted, booking is PENDING")
     @ApiResponse(responseCode = "400", description = "Invalid body", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "No or invalid token", content = @Content)
+    @ApiResponse(responseCode = "403", description = "Not a CUSTOMER", content = @Content)
     @ApiResponse(responseCode = "404", description = "Event not found", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "Business rule broken (more than 6 seats, not on sale, card rejected)", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", description = "Catalog or payment provider unavailable", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping
+    @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<BookingResponse> create(@AuthenticationPrincipal Jwt jwt,
                                                   @Valid @RequestBody CreateBookingRequest request) {
         // buyer = token subject, never a field from the body
@@ -77,9 +81,10 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "Found")
     @ApiResponse(responseCode = "400", description = "Id is not a UUID", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "No or invalid token", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content)
     @ApiResponse(responseCode = "404", description = "Booking not found", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or @bookingGuard.isOwner(#id, authentication)")
     public BookingResponse get(@PathVariable UUID id) {
         return mapper.toResponse(service.get(id));
     }
@@ -102,8 +107,9 @@ public class BookingController {
     @ApiResponse(responseCode = "200", description = "One page")
     @ApiResponse(responseCode = "400", description = "Invalid filter or page", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "No or invalid token", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Not an ADMIN", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Not an ADMIN", content = @Content)
     @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
     public PageResponse<BookingResponse> all(@RequestParam(required = false) String buyerId,
                                              @RequestParam(required = false) BookingStatus status,
                                              @RequestParam(required = false) Long eventId,
@@ -113,15 +119,16 @@ public class BookingController {
         return PageResponse.of(result.map(mapper::toResponse));
     }
 
-    @Operation(summary = "Cancel my booking",
+    @Operation(summary = "Cancel my booking (owner only)",
             description = "PENDING: payment voided. CONFIRMED: only >= 24 h before start, payment refunded first.")
     @ApiResponse(responseCode = "200", description = "Cancelled")
     @ApiResponse(responseCode = "401", description = "No or invalid token", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content)
     @ApiResponse(responseCode = "404", description = "Booking not found", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Wrong status, less than 24 h before start, or changed concurrently", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", description = "Refund not possible right now, booking stays CONFIRMED", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}/cancel")
+    @PreAuthorize("@bookingGuard.isOwner(#id, authentication)")
     public BookingResponse cancel(@PathVariable UUID id) {
         return mapper.toResponse(service.cancel(id));
     }
@@ -129,9 +136,10 @@ public class BookingController {
     @Operation(summary = "Payment of a booking", description = "Status and masked card only.")
     @ApiResponse(responseCode = "200", description = "Found")
     @ApiResponse(responseCode = "401", description = "No or invalid token", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Not your booking", content = @Content)
     @ApiResponse(responseCode = "404", description = "Booking not found", content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}/payment")
+    @PreAuthorize("hasRole('ADMIN') or @bookingGuard.isOwner(#id, authentication)")
     public PaymentResponse payment(@PathVariable UUID id) {
         return mapper.toPaymentResponse(service.get(id));
     }

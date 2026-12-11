@@ -17,6 +17,8 @@ server:
   port: 8080
 
 app:
+  jwt:
+    secret: ${JWT_SECRET}         # no default on purpose; same key identity-service signs with
   payment:
     provider: stub                # stub | real (@ConditionalOnProperty picks the bean)
   card:
