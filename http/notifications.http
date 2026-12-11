@@ -1,0 +1,49 @@
+### Notification demo through the gateway (IntelliJ HTTP Client / VS Code REST Client)
+
+@gateway = http://localhost:8080
+@customerToken = paste-customer-jwt-here
+@adminToken = paste-admin-jwt-here
+
+### 1. Customer: my notifications (seeded: confirmed SENT, reminder PENDING, cancelled FAILED)
+GET {{gateway}}/api/v1/notifications?page=0&size=20
+Authorization: Bearer {{customerToken}}
+X-Correlation-Id: demo-notifications-1
+
+### 2. Customer: only reminders that are still waiting
+GET {{gateway}}/api/v1/notifications?type=REMINDER&status=PENDING
+Authorization: Bearer {{customerToken}}
+
+### 3. Customer: one notification with its send attempts
+GET {{gateway}}/api/v1/notifications/a1d0c0de-0000-4000-8000-000000000001
+Authorization: Bearer {{customerToken}}
+
+### 4. Customer: mark it as read (200; repeating keeps the first read time)
+PATCH {{gateway}}/api/v1/notifications/a1d0c0de-0000-4000-8000-000000000001/read
+Authorization: Bearer {{customerToken}}
+
+### 5. Customer: admin list -> 403
+GET {{gateway}}/api/v1/notifications/admin
+Authorization: Bearer {{customerToken}}
+
+### 6. No token -> 401
+GET {{gateway}}/api/v1/notifications
+
+### 7. Admin: all FAILED notifications
+GET {{gateway}}/api/v1/notifications/admin?status=FAILED
+Authorization: Bearer {{adminToken}}
+
+### 8. Admin: retry the seeded FAILED one -> SENT, 4 attempts in "deliveries"
+POST {{gateway}}/api/v1/notifications/a1d0c0de-0000-4000-8000-000000000003/retry
+Authorization: Bearer {{adminToken}}
+
+### 9. Admin: retry it again -> 409, it is not FAILED any more
+POST {{gateway}}/api/v1/notifications/a1d0c0de-0000-4000-8000-000000000003/retry
+Authorization: Bearer {{adminToken}}
+
+### 10. Admin: counts by status and type
+GET {{gateway}}/api/v1/notifications/stats
+Authorization: Bearer {{adminToken}}
+
+### 11. After a purchase (booking's part of the demo): the new notifications of that booking
+GET {{gateway}}/api/v1/notifications/admin?bookingId=paste-booking-id-here
+Authorization: Bearer {{adminToken}}
