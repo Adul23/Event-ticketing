@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/identity_db
+    username: identity_user
+    password: ${IDENTITY_DB_PASSWORD}   # no default value on purpose: secrets never go into Git
+
+app:
+  cors:
+    allowed-origins: "http://localhost:3000"
+
+server:
+  port: 8081
