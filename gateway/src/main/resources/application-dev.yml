@@ -1,0 +1,12 @@
+# Services started from the IDE with their dev profiles.
+server:
+  port: 8080
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  services:
+    identity: http://localhost:8081
+    catalog: http://localhost:8082
+    booking: http://localhost:8083
+    notification: http://localhost:8084

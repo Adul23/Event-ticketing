@@ -1,0 +1,4 @@
+# Compose: route to the service names (defaults in application.yml); CORS from .env.
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
