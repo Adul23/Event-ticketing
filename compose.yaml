@@ -125,7 +125,6 @@ services:
       SPRING_DATASOURCE_USERNAME: booking_user
       SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD:?}
       JWT_SECRET: ${JWT_SECRET:?}
-      APP_JWT_SECRET: ${JWT_SECRET:?}             # app.jwt.secret, if booking reads it directly
       APP_CARD_HMAC_KEY: ${APP_CARD_HMAC_KEY:?set APP_CARD_HMAC_KEY in .env}
     depends_on:
       postgres:

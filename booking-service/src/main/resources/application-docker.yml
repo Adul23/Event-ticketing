@@ -1,0 +1,4 @@
+# Datasource, Kafka servers and secrets come from compose.yaml as env vars (relaxed binding).
+app:
+  catalog:
+    base-url: http://catalog-service:8080   # compose service name, container port

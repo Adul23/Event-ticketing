@@ -8,13 +8,13 @@ import kz.kbtu.ticketing.booking.domain.BookingStatus;
 import kz.kbtu.ticketing.booking.domain.Money;
 import kz.kbtu.ticketing.booking.domain.PaymentInfo;
 import kz.kbtu.ticketing.booking.domain.PaymentStatus;
-import kz.kbtu.ticketing.booking.events.BookingCancelled;
-import kz.kbtu.ticketing.booking.events.BookingRequested;
-import kz.kbtu.ticketing.booking.events.CancellationReason;
 import kz.kbtu.ticketing.booking.payment.CardFingerprinter;
 import kz.kbtu.ticketing.booking.payment.PaymentProvider;
 import kz.kbtu.ticketing.booking.payment.PaymentUnavailableException;
 import kz.kbtu.ticketing.booking.persistence.BookingPersistenceAdapter;
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingRequested;
+import kz.kbtu.ticketing.common.events.CancellationReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -110,6 +110,8 @@ class BookingServiceTest {
         then(events).should().publishEvent(event.capture());
         assertThat(event.getValue().bookingId()).isEqualTo(booking.getId());
         assertThat(event.getValue().seatIds()).containsExactly(1L, 2L);
+        assertThat(event.getValue().buyerId()).isEqualTo("customer-1");
+        assertThat(event.getValue().eventId()).isEqualTo(7L);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package kz.kbtu.ticketing.booking.web;
 
+import kz.kbtu.ticketing.booking.catalog.CatalogUnavailableException;
 import kz.kbtu.ticketing.booking.payment.PaymentUnavailableException;
 import kz.kbtu.ticketing.common.web.ApiExceptionHandler;
 import org.springframework.core.Ordered;
@@ -31,5 +32,14 @@ public class BookingExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, "30")
                 .body(ApiExceptionHandler.problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable", e.getMessage()));
+    }
+
+    /** Catalog down and no cached snapshot. 10 s = how long the circuit breaker stays OPEN. */
+    @ExceptionHandler(CatalogUnavailableException.class)
+    ResponseEntity<ProblemDetail> catalogUnavailable(CatalogUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "10")
+                .body(ApiExceptionHandler.problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable",
+                        "Catalog is unavailable, please retry later"));
     }
 }

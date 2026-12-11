@@ -3,3 +3,5 @@ app:
     secret: test-only-secret-key-at-least-32-bytes-long!!   # test value, not a real secret
   card:
     hmac-key: test-only-card-hmac-key-at-least-32-bytes!!
+  catalog:
+    base-url: http://catalog.invalid
