@@ -22,6 +22,7 @@
         <module>common</module>
         <module>catalog-service</module>
         <module>booking-service</module>
+        <module>gateway</module>
         <module>identity-service</module>
         <module>notification-service</module>
     </modules>
@@ -39,6 +40,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>kz.kbtu.ticketing</groupId>
                 <artifactId>common</artifactId>

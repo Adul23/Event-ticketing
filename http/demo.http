@@ -1,0 +1,81 @@
+### End-to-end demo through the gateway (IntelliJ HTTP Client / VS Code REST Client)
+### Prerequisite: cp .env.example .env, fill it in, docker compose up --build -d,
+### and wait until "docker compose ps" shows every service healthy.
+### Run the requests in order: the login stores the token for the following ones.
+
+@gateway = http://localhost:8080
+
+### 1. Login as the seeded customer (identity-service V3) -> 200 + accessToken
+POST {{gateway}}/api/v1/auth/login
+Content-Type: application/json
+X-Correlation-Id: demo-e2e-1
+
+{
+  "email": "customer@demo.test",
+  "password": "Customer123!"
+}
+
+> {%
+    client.test("login ok", () => client.assert(response.status === 200));
+    client.global.set("token", response.body.accessToken);
+%}
+
+### 2. Who am I (identity through the gateway, token passed through untouched)
+GET {{gateway}}/api/v1/users/me
+Authorization: Bearer {{token}}
+X-Correlation-Id: demo-e2e-1
+
+### 3. Events on sale (public, catalog-service)
+GET {{gateway}}/api/v1/events?page=0&size=20
+X-Correlation-Id: demo-e2e-1
+
+### 4. Event 1 with its seats (seats 1-2 are SOLD by the seed, 3-20 AVAILABLE)
+GET {{gateway}}/api/v1/events/1
+X-Correlation-Id: demo-e2e-1
+
+### 5. Book two free seats -> 202 + Location, status PENDING
+POST {{gateway}}/api/v1/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+X-Correlation-Id: demo-e2e-1
+
+{
+  "eventId": 1,
+  "seatIds": [4, 5],
+  "cardNumber": "4242 4242 4242 4242"
+}
+
+> {%
+    client.test("booking accepted", () => client.assert(response.status === 202));
+    client.global.set("bookingId", response.body.id);
+%}
+
+### 6. A second later: the saga (catalog holds the seats, booking captures the payment) -> CONFIRMED
+GET {{gateway}}/api/v1/bookings/{{bookingId}}
+Authorization: Bearer {{token}}
+X-Correlation-Id: demo-e2e-1
+
+> {%
+    client.test("confirmed", () => client.assert(response.body.status === "CONFIRMED"));
+%}
+
+### 7. The seats are SOLD now
+GET {{gateway}}/api/v1/events/1
+X-Correlation-Id: demo-e2e-1
+
+### 8. notification-service consumed BookingConfirmed -> a new BOOKING_CONFIRMED notification
+GET {{gateway}}/api/v1/notifications?page=0&size=5
+Authorization: Bearer {{token}}
+X-Correlation-Id: demo-e2e-1
+
+### 9. No token -> 401 from the service (the gateway does not check tokens itself)
+GET {{gateway}}/api/v1/bookings
+
+### 10. CORS preflight from the allowed origin -> 200 with Access-Control-Allow-Origin
+OPTIONS {{gateway}}/api/v1/bookings
+Origin: http://localhost:3000
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: authorization,content-type
+
+### Trace the whole purchase in the logs:
+###   docker compose logs | grep demo-e2e-1
