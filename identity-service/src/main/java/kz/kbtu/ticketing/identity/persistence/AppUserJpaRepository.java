@@ -28,17 +28,21 @@ interface AppUserJpaRepository extends JpaRepository<AppUserEntity, String> {
      * The role filter uses EXISTS against user_role, so a user with several roles is never
      * duplicated in the result. We do not fetch roles here: LIMIT/OFFSET together with a
      * collection fetch join would make Hibernate load ALL rows and page in memory.
+     * emailPart is cast to String: a null parameter has no type of its own, and PostgreSQL then
+     * reads it as bytea, so lower(...) fails with "function lower(bytea) does not exist".
      */
     @Query(value = """
             select u.id from AppUserEntity u
             where (:enabled is null or u.enabled = :enabled)
-              and (:emailPart is null or lower(u.email) like lower(concat('%', :emailPart, '%')))
+              and (cast(:emailPart as String) is null
+                   or lower(u.email) like lower(concat('%', cast(:emailPart as String), '%')))
               and (:role is null or exists (select 1 from UserRoleEntity r where r.user = u and r.role = :role))
             """,
             countQuery = """
             select count(u) from AppUserEntity u
             where (:enabled is null or u.enabled = :enabled)
-              and (:emailPart is null or lower(u.email) like lower(concat('%', :emailPart, '%')))
+              and (cast(:emailPart as String) is null
+                   or lower(u.email) like lower(concat('%', cast(:emailPart as String), '%')))
               and (:role is null or exists (select 1 from UserRoleEntity r where r.user = u and r.role = :role))
             """)
     Page<String> searchIds(@Param("role") Role role,
