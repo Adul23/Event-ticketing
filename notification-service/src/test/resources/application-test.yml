@@ -1,0 +1,6 @@
+app:
+  jwt:
+    secret: test-only-secret-key-at-least-32-bytes-long!!
+  notification:
+    retry-delay: 1s
+    dispatch-interval-ms: 300
