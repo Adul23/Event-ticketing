@@ -10,6 +10,22 @@ spring:
       hibernate.query.fail_on_pagination_over_collection_fetch: true
   flyway:
     enabled: true
+  kafka:
+    producer:
+      acks: all                                  # wait for all in-sync replicas
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer   # adds __TypeId__
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: booking-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # broken JSON does not crash the consumer: it becomes an error and goes to seats.events.DLT
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: kz.kbtu.ticketing.common.events   # type comes from __TypeId__
   # The datasource comes from the profile file (dev) or from env vars in Docker
   # (SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD, relaxed binding).
 
@@ -17,9 +33,51 @@ server:
   port: 8080
 
 app:
+  catalog:
+    base-url: http://localhost:8082   # overridden per profile
+    connect-timeout: 1s
+    read-timeout: 2s
+    snapshot-ttl: 10m                 # max age of the fallback snapshot
   jwt:
     secret: ${JWT_SECRET}         # no default on purpose; same key identity-service signs with
   payment:
     provider: stub                # stub | real (@ConditionalOnProperty picks the bean)
   card:
     hmac-key: ${APP_CARD_HMAC_KEY} # no default on purpose
+
+resilience4j:
+  retry:
+    instances:
+      catalog:
+        max-attempts: 3                 # GET is idempotent, so retrying is safe
+        wait-duration: 200ms
+        retry-exceptions:
+          - kz.kbtu.ticketing.booking.catalog.CatalogUnavailableException
+  circuitbreaker:
+    instances:
+      catalog:                          # week 10, slide 25
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 1500ms
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:              # only outages count; 404 / 422 are normal answers
+          - kz.kbtu.ticketing.booking.catalog.CatalogUnavailableException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus, metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState, db
+  metrics:
+    tags:
+      application: ${spring.application.name}

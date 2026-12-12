@@ -6,13 +6,11 @@ import kz.kbtu.ticketing.booking.domain.BookingRuleViolationException;
 import kz.kbtu.ticketing.booking.domain.BookingStatus;
 import kz.kbtu.ticketing.booking.domain.Money;
 import kz.kbtu.ticketing.booking.domain.PaymentInfo;
-import kz.kbtu.ticketing.booking.events.BookingCancelled;
-import kz.kbtu.ticketing.booking.events.BookingRequested;
-import kz.kbtu.ticketing.booking.events.CancellationReason;
 import kz.kbtu.ticketing.booking.payment.CardFingerprinter;
 import kz.kbtu.ticketing.booking.payment.CardNumbers;
 import kz.kbtu.ticketing.booking.payment.PaymentProvider;
 import kz.kbtu.ticketing.booking.persistence.BookingPersistenceAdapter;
+import kz.kbtu.ticketing.common.events.CancellationReason;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -77,7 +75,7 @@ public class BookingService {
                 Booking booking = Booking.create(bookingId, buyerId, eventId, event.startsAt(),
                         items, payment, clock.instant());
                 Booking saved = bookings.save(booking);
-                events.publishEvent(BookingRequested.of(bookingId, eventId, seatIds(saved)));
+                events.publishEvent(BookingEvents.requested(saved));
                 return saved;
             });
         } catch (RuntimeException e) {
@@ -115,7 +113,7 @@ public class BookingService {
 
         return transaction.execute(status -> {
             Booking saved = bookings.save(booking);
-            events.publishEvent(BookingCancelled.of(id, seatIds(saved), CancellationReason.CUSTOMER_CANCELLED));
+            events.publishEvent(BookingEvents.cancelled(saved, CancellationReason.CUSTOMER_CANCELLED));
             return saved;
         });
     }
@@ -133,9 +131,5 @@ public class BookingService {
                     return new BookingItem(seat.id(), seat.label(), seat.price());
                 })
                 .toList();
-    }
-
-    static List<Long> seatIds(Booking booking) {
-        return booking.getItems().stream().map(BookingItem::seatId).toList();
     }
 }

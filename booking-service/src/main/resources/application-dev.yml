@@ -2,4 +2,13 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/booking_db
     username: booking_user
-    password: ${DB_PASSWORD}      # no default value on purpose: secrets never go into Git
+    password: ${BOOKING_DB_PASSWORD}   # no default value on purpose: secrets never go into Git
+  kafka:
+    bootstrap-servers: localhost:9092  # compose publishes Kafka's EXTERNAL listener here
+
+server:
+  port: 8083                           # gateway's dev profile routes /api/v1/bookings here
+
+app:
+  catalog:
+    base-url: http://localhost:8082

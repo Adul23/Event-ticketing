@@ -6,15 +6,16 @@ import kz.kbtu.ticketing.booking.domain.BookingStatus;
 import kz.kbtu.ticketing.booking.domain.Money;
 import kz.kbtu.ticketing.booking.domain.PaymentInfo;
 import kz.kbtu.ticketing.booking.domain.PaymentStatus;
-import kz.kbtu.ticketing.booking.events.BookingCancelled;
-import kz.kbtu.ticketing.booking.events.BookingConfirmed;
-import kz.kbtu.ticketing.booking.events.CancellationReason;
-import kz.kbtu.ticketing.booking.events.SeatsHeld;
-import kz.kbtu.ticketing.booking.events.SeatsRejected;
 import kz.kbtu.ticketing.booking.payment.CaptureResult;
 import kz.kbtu.ticketing.booking.payment.PaymentProvider;
 import kz.kbtu.ticketing.booking.persistence.BookingPersistenceAdapter;
 import kz.kbtu.ticketing.booking.persistence.ProcessedEventStore;
+import kz.kbtu.ticketing.common.events.BookingCancelled;
+import kz.kbtu.ticketing.common.events.BookingConfirmed;
+import kz.kbtu.ticketing.common.events.CancellationReason;
+import kz.kbtu.ticketing.common.events.RejectionReason;
+import kz.kbtu.ticketing.common.events.SeatsHeld;
+import kz.kbtu.ticketing.common.events.SeatsRejected;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -67,7 +68,10 @@ class BookingSagaServiceTest {
         // then
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         then(bookings).should().save(booking);
-        then(events).should().publishEvent(any(BookingConfirmed.class));
+        var published = ArgumentCaptor.forClass(BookingConfirmed.class);
+        then(events).should().publishEvent(published.capture());
+        assertThat(published.getValue().bookingId()).isEqualTo(booking.getId());
+        assertThat(published.getValue().amount()).isEqualByComparingTo("15000");
     }
 
     @Test
@@ -119,18 +123,20 @@ class BookingSagaServiceTest {
     }
 
     @Test
-    void seatsRejectedVoidsAndRejectsWithoutEvent() {
+    void seatsRejectedVoidsRejectsAndTellsNotification() {
         // given
         given(processedEvents.markProcessed(any(), eq("SeatsRejected"))).willReturn(true);
         given(bookings.findById(booking.getId())).willReturn(Optional.of(booking));
 
         // when
-        saga.onSeatsRejected(SeatsRejected.of(booking.getId(), "A-1 already sold"));
+        saga.onSeatsRejected(SeatsRejected.of(booking.getId(), RejectionReason.NOT_AVAILABLE));
 
         // then
         then(payments).should().voidAuthorization("stub-ref");
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.REJECTED);
         then(bookings).should().save(booking);
-        then(events).shouldHaveNoInteractions();
+        var published = ArgumentCaptor.forClass(BookingCancelled.class);
+        then(events).should().publishEvent(published.capture());
+        assertThat(published.getValue().reason()).isEqualTo(CancellationReason.SEATS_REJECTED);
     }
 }

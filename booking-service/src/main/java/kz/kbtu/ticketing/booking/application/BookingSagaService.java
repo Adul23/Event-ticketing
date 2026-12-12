@@ -2,15 +2,13 @@ package kz.kbtu.ticketing.booking.application;
 
 import kz.kbtu.ticketing.booking.domain.Booking;
 import kz.kbtu.ticketing.booking.domain.BookingStatus;
-import kz.kbtu.ticketing.booking.events.BookingCancelled;
-import kz.kbtu.ticketing.booking.events.BookingConfirmed;
-import kz.kbtu.ticketing.booking.events.CancellationReason;
-import kz.kbtu.ticketing.booking.events.SeatsHeld;
-import kz.kbtu.ticketing.booking.events.SeatsRejected;
 import kz.kbtu.ticketing.booking.payment.CaptureResult;
 import kz.kbtu.ticketing.booking.payment.PaymentProvider;
 import kz.kbtu.ticketing.booking.persistence.BookingPersistenceAdapter;
 import kz.kbtu.ticketing.booking.persistence.ProcessedEventStore;
+import kz.kbtu.ticketing.common.events.CancellationReason;
+import kz.kbtu.ticketing.common.events.SeatsHeld;
+import kz.kbtu.ticketing.common.events.SeatsRejected;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -45,8 +43,8 @@ public class BookingSagaService {
 
     @Transactional
     public void onSeatsHeld(SeatsHeld event) {
-        if (!processedEvents.markProcessed(event.eventId(), "SeatsHeld")) {
-            log.info("Duplicate SeatsHeld {} ignored", event.eventId());
+        if (!processedEvents.markProcessed(event.messageId(), "SeatsHeld")) {
+            log.info("Duplicate SeatsHeld {} ignored", event.messageId());
             return;
         }
         Booking booking = load(event.bookingId());
@@ -61,21 +59,20 @@ public class BookingSagaService {
         if (result == CaptureResult.CAPTURED) {
             booking.confirm();
             bookings.save(booking);
-            events.publishEvent(BookingConfirmed.of(booking.getId(), BookingService.seatIds(booking)));
+            events.publishEvent(BookingEvents.confirmed(booking));
         } else {
             payments.voidAuthorization(reference);
             booking.cancelAfterPaymentDeclined();
             bookings.save(booking);
             // compensation: Catalog releases the HELD seats
-            events.publishEvent(BookingCancelled.of(booking.getId(), BookingService.seatIds(booking),
-                    CancellationReason.PAYMENT_DECLINED));
+            events.publishEvent(BookingEvents.cancelled(booking, CancellationReason.PAYMENT_DECLINED));
         }
     }
 
     @Transactional
     public void onSeatsRejected(SeatsRejected event) {
-        if (!processedEvents.markProcessed(event.eventId(), "SeatsRejected")) {
-            log.info("Duplicate SeatsRejected {} ignored", event.eventId());
+        if (!processedEvents.markProcessed(event.messageId(), "SeatsRejected")) {
+            log.info("Duplicate SeatsRejected {} ignored", event.messageId());
             return;
         }
         Booking booking = load(event.bookingId());
@@ -86,7 +83,8 @@ public class BookingSagaService {
         payments.voidAuthorization(booking.getPayment().reference());
         booking.reject();
         bookings.save(booking);
-        // nothing was held, so there is nothing for Catalog to compensate: no event
+        // Catalog ignores SEATS_REJECTED (nothing was held); notification tells the buyer.
+        events.publishEvent(BookingEvents.cancelled(booking, CancellationReason.SEATS_REJECTED));
     }
 
     private Booking load(UUID bookingId) {
